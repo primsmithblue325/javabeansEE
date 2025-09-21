@@ -1,0 +1,178 @@
+Tomcat\webapps
+└── 
+FilmApp/
+ ├── unosfilma.html
+ └── WEB-INF/
+      ├── web.xml
+      ├── classes/        ← compiled .class files go here
+      └── src/            ← your source .java files (optional)
+           ├── Film.java
+           └── FilmServlet.java
+
+javac -classpath "C:\apache-tomcat-10.1.xx\lib\jakarta.servlet-api.jar" -d ../classes *.java
+--------------------------------------
+C:\apache-tomcat-10.1.xx\webapps\FilmApp\
+-------------------------------------
+starting tomcat:
+
+startup.bat
+Win + R → type cmd
+
+cd C:\Users\Chad\Desktop\FilmApp\WEB-INF\src
+javac -classpath "C:\apache-tomcat-10.1.xx\lib\jakarta.servlet-api.jar" -d ../classes *.java
+
+http://localhost:8080/FilmApp/unosfilma.html
+
+
+
+//////////  FilmApp/WEB-INF/src/Film.java ///////////////////////////////////
+
+package bioskop;
+
+import java.io.Serializable;
+
+public class Film implements Serializable {
+    private String naziv;
+    private String reziser;
+    private String zanr;
+    private int trajanje;
+    private int godinaIzlaska;
+    private int ocena;
+
+    public Film(String naziv, String reziser, String zanr, int trajanje, int godinaIzlaska, int ocena) {
+        this.naziv = naziv;
+        this.reziser = reziser;
+        this.zanr = zanr;
+        this.trajanje = trajanje;
+        this.godinaIzlaska = godinaIzlaska;
+        this.ocena = ocena;
+    }
+
+    public String getNaziv() { return naziv; }
+    public void setNaziv(String naziv) { this.naziv = naziv; }
+
+    public String getReziser() { return reziser; }
+    public void setReziser(String reziser) { this.reziser = reziser; }
+
+    public String getZanr() { return zanr; }
+    public void setZanr(String zanr) { this.zanr = zanr; }
+
+    public int getTrajanje() { return trajanje; }
+    public void setTrajanje(int trajanje) { this.trajanje = trajanje; }
+
+    public int getGodinaIzlaska() { return godinaIzlaska; }
+    public void setGodinaIzlaska(int godinaIzlaska) { this.godinaIzlaska = godinaIzlaska; }
+
+    public int getOcena() { return ocena; }
+    public void setOcena(int ocena) { this.ocena = ocena; }
+}
+
+////////////  FilmApp/unosfilma.html ///////////////////////////////////
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Unos filma</title>
+</head>
+<body>
+    <h1>Unos filma</h1>
+    <form action="Filmservlet" method="post">
+        Naziv: <input type="text" name="naziv" required><br>
+        Režiser: <input type="text" name="reziser" required><br>
+        Žanr: 
+        <select name="zanr">
+            <option value="Akcija">Akcija</option>
+            <option value="Drama">Drama</option>
+            <option value="Komedija">Komedija</option>
+            <option value="Horor">Horor</option>
+            <option value="SF">SF</option>
+        </select><br>
+        Trajanje (min): <input type="number" name="trajanje" required><br>
+        Godina izlaska: <input type="number" name="godinaIzlaska" required><br>
+        Ocena (-10): <input type="number" name="ocena" min="-10" max="10" required><br>
+        <input type="submit" value="Unesi film">
+    </form>
+</body>
+</html>
+
+/////////////   FilmApp/WEB-INF/src/FilmServlet.java //////////////////////////////
+
+package bioskop;
+
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.*;
+import java.io.*;
+import java.util.ArrayList;
+
+@WebServlet("/Filmservlet")
+public class Filmservlet extends HttpServlet {
+    private ArrayList<Film> filmovi;
+    private final String filePath = "C:\\temp\\filmovi.ser"; // change path if needed
+
+    @Override
+    public void init() {
+        // Load films from file if exists
+        try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(filePath))) {
+            filmovi = (ArrayList<Film>) ois.readObject();
+        } catch (Exception e) {
+            filmovi = new ArrayList<>();
+        }
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        
+        String naziv = request.getParameter("naziv");
+        String reziser = request.getParameter("reziser");
+        String zanr = request.getParameter("zanr");
+        int trajanje = Integer.parseInt(request.getParameter("trajanje"));
+        int godinaIzlaska = Integer.parseInt(request.getParameter("godinaIzlaska"));
+        int ocena = Integer.parseInt(request.getParameter("ocena"));
+
+        Film film = new Film(naziv, reziser, zanr, trajanje, godinaIzlaska, ocena);
+        filmovi.add(film);
+
+        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(filePath))) {
+            oos.writeObject(filmovi);
+        }
+
+        response.setContentType("text/html;charset=UTF-8");
+        PrintWriter out = response.getWriter();
+        out.println("<html><body>");
+        out.println("<h1>Film uspešno unet!</h1>");
+        out.println("<h2>Lista svih filmova:</h2>");
+        out.println("<ul>");
+        for (Film f : filmovi) {
+            out.println("<li>" + f.getNaziv() + " (" + f.getGodinaIzlaska() + "), " +
+                        f.getReziser() + ", " + f.getZanr() + ", Trajanje: " + f.getTrajanje() +
+                        " min, Ocena: " + f.getOcena() + "</li>");
+        }
+        out.println("</ul>");
+        out.println("</body></html>");
+    }
+
+
+////////////////// FilmApp/WEB-INF/web.xml //////////////////////////
+
+
+<web-app xmlns="http://jakarta.ee/xml/ns/jakartaee" version="5.0">
+
+    <servlet>
+        <servlet-name>FilmServlet</servlet-name>
+        <servlet-class>FilmServlet</servlet-class>
+    </servlet>
+
+    <servlet-mapping>
+        <servlet-name>FilmServlet</servlet-name>
+        <url-pattern>/FilmServlet</url-pattern>
+    </servlet-mapping>
+
+</web-app>
+
+}
+
+
+
